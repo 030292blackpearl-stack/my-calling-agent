@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Attention Caller Agent</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #131a30;
+      --border: #232d4b;
+      --text: #e6ecff;
+      --muted: #93a1c6;
+      --accent: #5b8cff;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      background: #1c2541;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 850px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .card h2 {
+      margin-top: 0;
+      font-size: 1.1rem;
+      margin-bottom: 14px;
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      margin-top: 12px;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0d1326;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.92rem;
+    }
+    textarea { min-height: 76px; resize: vertical; }
+    button {
+      margin-top: 14px;
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: none;
+      background: var(--accent);
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    button.secondary {
+      background: #232d4b;
+      color: var(--text);
+    }
+    button.green { background: var(--green); color: #06210f; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .preset-btn {
+      margin-top: 6px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      background: #1c2541;
+      border: 1px solid var(--border);
+    }
+    .call-box {
+      margin-top: 20px;
+      border: 1px solid var(--accent);
+      background: #101935;
+    }
+    .transcript {
+      max-height: 260px;
+      overflow-y: auto;
+      background: #0a0f1f;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin: 12px 0;
+    }
+    .turn { margin-bottom: 10px; }
+    .turn strong { font-size: 0.8rem; text-transform: uppercase; }
+    .turn.agent strong { color: var(--accent); }
+    .turn.user strong { color: var(--green); }
+    .status-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .ringing { background: rgba(245, 158, 11, 0.2); color: var(--amber); }
+    .in_progress { background: rgba(91, 140, 255, 0.2); color: var(--accent); }
+    .completed { background: rgba(34, 197, 94, 0.2); color: var(--green); }
+    .failed { background: rgba(239, 68, 68, 0.2); color: var(--red); }
+    .list-item {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 0;
+      font-size: 0.88rem;
+    }
+    .list-item:last-child { border-bottom: none; }
+    .muted { color: var(--muted); font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>AI Attention Caller Agent</h1>
+        <div class="muted">Gemini-powered triage + 2-way voice &amp; phone call agent</div>
+      </div>
+      <div id="healthBadge" class="badge">Checking status...</div>
+    </header>
+
+    <div class="grid">
+      <!-- Left: Phone & Rules -->
+      <div class="card">
+        <h2>1. Your Phone &amp; Attention Rules</h2>
+        <label>Your Phone Number (E.164 format, e.g. +14155551234 or +919876543210)</label>
+        <input id="phoneInput" placeholder="+919876543210" />
+
+        <label>Call Mode</label>
+        <select id="modeInput">
+          <option value="ntfy_voice">Free Phone Ring (ntfy push) + 2-Way Internet Voice Call</option>
+          <option value="simulator">Browser 2-Way Simulator (Test locally)</option>
+          <option value="twilio_live">Twilio Media Streams + Gemini Live API (Real-time 2-way voice)</option>
+          <option value="twilio_interactive">Twilio Interactive Voice (&lt;Say&gt; + &lt;Gather&gt; + Gemini)</option>
+        </select>
+
+        <label>Private ntfy.sh Topic (Install free "ntfy" app on your phone &amp; subscribe to this)</label>
+        <input id="ntfyInput" placeholder="ai-caller-yourname" />
+        <div id="ntfyLinkBox" class="muted" style="margin-top:4px;"></div>
+
+        <label>Voice &amp; AI Language</label>
+        <select id="languageInput">
+          <option value="en-US">English (en-US)</option>
+          <option value="hi-IN">Hindi (हिन्दी - hi-IN)</option>
+          <option value="hinglish">Hinglish (Hindi + English)</option>
+        </select>
+
+        <label>User / Caller Picture URL (optional, shown on phone call screen)</label>
+        <input id="avatarInput" placeholder="https://example.com/my-photo.jpg" />
+
+        <div class="row">
+          <div style="flex:1;">
+            <label>Call Timing Start (24h)</label>
+            <input id="windowStartInput" type="time" value="00:00" />
+          </div>
+          <div style="flex:1;">
+            <label>Call Timing End (24h)</label>
+            <input id="windowEndInput" type="time" value="23:59" />
+          </div>
+        </div>
+
+        <label>Notifications Count Before Calling (1 = call immediately, 3 = batch 3 alerts)</label>
+        <input id="minNotifInput" type="number" min="1" max="50" value="1" />
+
+        <label>Urgency Threshold (1–10; calls trigger at or above this score)</label>
+        <input id="thresholdInput" type="number" min="1" max="10" value="7" />
+
+        <label>What should the AI call you for?</label>
+        <textarea id="rulesInput"></textarea>
+
+        <div class="row">
+          <button onclick="saveSettings()">Save Settings</button>
+          <span id="settingsMsg" class="muted"></span>
+        </div>
+      </div>
+
+      <!-- Right: Send Test Update -->
+      <div class="card">
+        <h2>2. Send an Update / Alert</h2>
+        <div class="row">
+          <button class="preset-btn" onclick="fillPreset('urgent')">Urgent Server Alert</button>
+          <button class="preset-btn" onclick="fillPreset('vip')">VIP Client Message</button>
+          <button class="preset-btn" onclick="fillPreset('noise')">Marketing Newsletter</button>
+        </div>
+
+        <label>Source</label>
+        <input id="eventSource" value="server-monitor" />
+
+        <label>Title</label>
+        <input id="eventTitle" value="Production database CPU at 98%" />
+
+        <label>Details</label>
+        <textarea id="eventDetails">Primary Postgres instance has been above 98% CPU for 5 minutes and API latency spiked to 4.2s.</textarea>
+
+        <div class="row">
+          <button onclick="sendEvent(false)">Evaluate &amp; Call If Needed</button>
+          <button class="secondary" onclick="sendEvent(true)">Force Call Now</button>
+        </div>
+        <div id="triageResult" class="muted" style="margin-top: 12px;"></div>
+      </div>
+    </div>
+
+    <!-- Active 2-Way Call Simulator -->
+    <div id="activeCallCard" class="card call-box" style="display:none;">
+      <div class="row" style="justify-content: space-between;">
+        <h2 style="margin:0;">Active 2-Way Call <span id="callStatusPill" class="status-pill ringing">ringing</span></h2>
+        <div class="row">
+          <label style="margin:0; display:flex; align-items:center; gap:6px;">
+            <input type="checkbox" id="voiceToggle" checked style="width:auto;" /> Speak AI replies aloud
+          </label>
+          <button id="micBtn" class="green" style="margin-top:0;" onclick="startVoiceInput()">Speak (Mic)</button>
+        </div>
+      </div>
+
+      <div id="transcriptBox" class="transcript"></div>
+
+      <div class="row">
+        <input id="replyInput" placeholder="Type or use Mic to reply (e.g. 'What is causing the CPU spike?' or 'Acknowledge and restart')" style="flex:1;" onkeydown="if(event.key==='Enter') sendReply()" />
+        <button style="margin-top:0;" onclick="sendReply()">Send Reply</button>
+      </div>
+    </div>
+
+    <!-- Recent Calls -->
+    <div class="card" style="margin-top: 20px;">
+      <h2>Recent Calls &amp; Decisions</h2>
+      <div id="callsList" class="muted">No calls yet.</div>
+    </div>
+  </div>
+
+  <script>
+    let activeCallId = null;
+    let currentLanguage = 'en-US';
+
+    async function loadInitial() {
+      const [healthRes, settingsRes] = await Promise.all([
+        fetch('/api/health'),
+        fetch('/api/settings')
+      ]);
+      const health = await healthRes.json();
+      const s = await settingsRes.json();
+
+      document.getElementById('healthBadge').textContent =
+        `Gemini: ${health.gemini_configured ? 'Connected' : 'Fallback Mode'} | Mode: ${s.call_mode}`;
+      document.getElementById('phoneInput').value = s.user_phone_number || '';
+      document.getElementById('ntfyInput').value = s.ntfy_topic || '';
+      if (s.ntfy_topic) {
+        document.getElementById('ntfyLinkBox').innerHTML =
+          `Subscribe on phone: <a href="https://ntfy.sh/${s.ntfy_topic}" target="_blank" style="color:#5b8cff;">https://ntfy.sh/${s.ntfy_topic}</a>`;
+      }
+      document.getElementById('modeInput').value = s.call_mode || 'ntfy_voice';
+      currentLanguage = s.language || 'en-US';
+      document.getElementById('languageInput').value = currentLanguage;
+      document.getElementById('avatarInput').value = s.avatar_url || '';
+      document.getElementById('windowStartInput').value = s.call_window_start || '00:00';
+      document.getElementById('windowEndInput').value = s.call_window_end || '23:59';
+      document.getElementById('minNotifInput').value = s.min_notifications_to_call || 1;
+      document.getElementById('thresholdInput').value = s.urgency_threshold || 7;
+      document.getElementById('rulesInput').value = s.attention_rules || '';
+      refreshCalls();
+    }
+
+    async function saveSettings() {
+      const payload = {
+        user_phone_number: document.getElementById('phoneInput').value.trim(),
+        ntfy_topic: document.getElementById('ntfyInput').value.trim(),
+        avatar_url: document.getElementById('avatarInput').value.trim(),
+        language: document.getElementById('languageInput').value,
+        call_window_start: document.getElementById('windowStartInput').value || '00:00',
+        call_window_end: document.getElementById('windowEndInput').value || '23:59',
+        min_notifications_to_call: parseInt(document.getElementById('minNotifInput').value, 10) || 1,
+        call_mode: document.getElementById('modeInput').value,
+        urgency_threshold: parseInt(document.getElementById('thresholdInput').value, 10) || 7,
+        attention_rules: document.getElementById('rulesInput').value.trim()
+      };
+      const res = await fetch('/api/settings/phone', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        document.getElementById('settingsMsg').textContent = 'Saved!';
+        loadInitial();
+      }
+    }
+
+    function fillPreset(type) {
+      if (type === 'urgent') {
+        document.getElementById('eventSource').value = 'server-monitor';
+        document.getElementById('eventTitle').value = 'Production database CPU at 98%';
+        document.getElementById('eventDetails').value = 'Primary Postgres instance has been above 98% CPU for 5 minutes and API latency spiked to 4.2s.';
+      } else if (type === 'vip') {
+        document.getElementById('eventSource').value = 'email';
+        document.getElementById('eventTitle').value = 'VIP Client needs contract sign-off in 20 mins';
+        document.getElementById('eventDetails').value = 'Acme Corp CFO emailed asking for urgent approval on the revised SLA before their board meeting.';
+      } else {
+        document.getElementById('eventSource').value = 'newsletter';
+        document.getElementById('eventTitle').value = 'Weekly Tech Digest #142';
+        document.getElementById('eventDetails').value = 'Top 10 AI blog posts from this week and upcoming webinar invitations.';
+      }
+    }
+
+    async function sendEvent(forceCall) {
+      const payload = {
+        source: document.getElementById('eventSource').value.trim(),
+        title: document.getElementById('eventTitle').value.trim(),
+        details: document.getElementById('eventDetails').value.trim(),
+        force_call: forceCall
+      };
+      const resultEl = document.getElementById('triageResult');
+      resultEl.textContent = 'Evaluating with Gemini...';
+      try {
+        const res = await fetch('/api/events', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          resultEl.innerHTML = `<span style="color:#ef4444;">Error (${res.status}): ${errText}</span>`;
+          return;
+        }
+        const data = await res.json();
+        const t = data.triage;
+        let html = `<strong>Urgency:</strong> ${t.urgency_score}/10 | <strong>Should Call:</strong> ${t.should_call ? 'YES' : 'NO'}<br/>${t.reason}`;
+        if (data.deferred_reason) {
+          html += `<br/><span style="color:#f59e0b;"><strong>Deferred:</strong> ${data.deferred_reason}</span>`;
+        }
+        if (data.call) {
+          if (data.call.mode === 'ntfy_voice') {
+            html += `<br/><strong>Phone Ring (ntfy):</strong> ${data.ntfy_sent ? 'Sent!' : 'Failed (check internet / topic)'}`;
+          }
+          if (data.call_url) {
+            html += `<br/><a href="${data.call_url}" target="_blank" style="color:#22c55e;font-weight:600;">Open Mobile 2-Way Call Screen</a>`;
+          }
+          openCall(data.call);
+        }
+        resultEl.innerHTML = html;
+        refreshCalls();
+      } catch (err) {
+        resultEl.innerHTML = `<span style="color:#ef4444;">Request failed: ${err.message}</span>`;
+      }
+    }
+
+    function openCall(call) {
+      activeCallId = call.call_id;
+      document.getElementById('activeCallCard').style.display = 'block';
+      renderCall(call);
+      if (call.transcript && call.transcript.length > 0) {
+        speakText(call.transcript[call.transcript.length - 1].text);
+      }
+    }
+
+    function renderCall(call) {
+      const pill = document.getElementById('callStatusPill');
+      pill.textContent = call.status;
+      pill.className = `status-pill ${call.status}`;
+
+      const box = document.getElementById('transcriptBox');
+      box.innerHTML = call.transcript.map(t =>
+        `<div class="turn ${t.role}"><strong>${t.role}:</strong> ${t.text}</div>`
+      ).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendReply() {
+      if (!activeCallId) return;
+      const input = document.getElementById('replyInput');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+
+      const res = await fetch(`/api/calls/${activeCallId}/reply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_message: text })
+      });
+      const data = await res.json();
+      renderCall(data.call);
+      speakText(data.agent_reply);
+      refreshCalls();
+    }
+
+    function speakText(text) {
+      if (!document.getElementById('voiceToggle').checked) return;
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = currentLanguage === 'hi-IN' ? 'hi-IN' : (currentLanguage === 'hinglish' ? 'en-IN' : 'en-US');
+      window.speechSynthesis.speak(utter);
+    }
+
+    function startVoiceInput() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert('Speech recognition is not supported in this browser. Please type your reply.');
+        return;
+      }
+      const recognition = new SpeechRecognition();
+      recognition.lang = currentLanguage === 'hi-IN' ? 'hi-IN' : (currentLanguage === 'hinglish' ? 'en-IN' : 'en-US');
+      const btn = document.getElementById('micBtn');
+      btn.textContent = 'Listening...';
+      btn.disabled = true;
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        document.getElementById('replyInput').value = transcript;
+        sendReply();
+      };
+      recognition.onend = () => {
+        btn.textContent = 'Speak (Mic)';
+        btn.disabled = false;
+      };
+      recognition.start();
+    }
+
+    async function refreshCalls() {
+      const res = await fetch('/api/calls');
+      const calls = await res.json();
+      const el = document.getElementById('callsList');
+      if (!calls.length) {
+        el.textContent = 'No calls yet.';
+        return;
+      }
+      el.innerHTML = calls.map(c => `
+        <div class="list-item">
+          <div class="row" style="justify-content:space-between;">
+            <strong>${c.phone_number} (${c.mode})</strong>
+            <span class="status-pill ${c.status}">${c.status}</span>
+          </div>
+          <div>${c.spoken_briefing}</div>
+          <div class="muted">Decision: ${c.user_decision || 'Pending'}${(c.executed_actions && c.executed_actions.length) ? ' | Actions: ' + c.executed_actions.join(', ') : ''}</div>
+        </div>
+      `).join('');
+    }
+
+    loadInitial();
+  </script>
+</body>
+</html>

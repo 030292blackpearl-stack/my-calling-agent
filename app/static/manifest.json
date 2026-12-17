@@ -1,0 +1,8 @@
+{
+  "name": "AI Phone Call",
+  "short_name": "AI Call",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050814",
+  "theme_color": "#050814"
+}

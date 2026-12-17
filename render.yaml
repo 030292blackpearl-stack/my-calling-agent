@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: my-calling-agent
+    runtime: docker
+    plan: free
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: CALL_MODE
+        value: ntfy_voice

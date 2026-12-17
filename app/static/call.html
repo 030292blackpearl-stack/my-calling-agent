@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#050814" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <title>AI Phone Call</title>
+  <style>
+    :root {
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --accent: #3b82f6;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 18%, #1d2b4f 0%, #0a1022 55%, #040711 100%);
+      color: var(--text);
+    }
+    .call-screen {
+      width: 100%;
+      max-width: 480px;
+      height: 100dvh;
+      margin: 0 auto;
+      padding: env(safe-area-inset-top, 24px) 24px env(safe-area-inset-bottom, 32px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .status-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      padding-top: 8px;
+    }
+    .caller-block {
+      text-align: center;
+      margin-top: 16px;
+    }
+    .avatar-ring {
+      width: 124px;
+      height: 124px;
+      margin: 0 auto 18px;
+      border-radius: 50%;
+      padding: 4px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+    }
+    .avatar-ring.ringing {
+      animation: pulseRing 1.5s infinite;
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+      70% { box-shadow: 0 0 0 28px rgba(34, 197, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+    .avatar-img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #0f172a;
+      display: block;
+    }
+    .caller-name {
+      margin: 0;
+      font-size: 1.85rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .call-status-text {
+      margin-top: 6px;
+      font-size: 1rem;
+      color: var(--muted);
+    }
+    .call-timer {
+      margin-top: 6px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: #60a5fa;
+    }
+    .live-caption {
+      margin: 20px auto 0;
+      max-width: 92%;
+      text-align: center;
+      font-size: 0.96rem;
+      line-height: 1.45;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 16px;
+      padding: 12px 16px;
+      max-height: 130px;
+      overflow-y: auto;
+    }
+    .action-toast {
+      margin: 10px auto 0;
+      text-align: center;
+      font-size: 0.82rem;
+      color: #86efac;
+      background: rgba(34, 197, 94, 0.16);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      border-radius: 999px;
+      padding: 6px 14px;
+      display: none;
+    }
+
+    /* Optional collapsible chat/transcript drawer */
+    .drawer-toggle {
+      margin: 10px auto 0;
+      display: block;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .chat-drawer {
+      display: none;
+      margin-top: 10px;
+      background: rgba(9, 13, 28, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 10px;
+    }
+    .transcript {
+      max-height: 120px;
+      overflow-y: auto;
+      font-size: 0.82rem;
+      margin-bottom: 8px;
+    }
+    .turn { margin-bottom: 6px; }
+    .turn.agent strong { color: #60a5fa; }
+    .turn.user strong { color: #4ade80; }
+    .input-row { display: flex; gap: 6px; }
+    .input-row input {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: #060a17;
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+    .input-row button {
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent);
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Bottom phone dialer buttons */
+    .controls-area {
+      padding-bottom: 18px;
+    }
+    .ring-controls, .active-controls {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+    }
+    .btn-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .circle-btn {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .circle-btn:active { transform: scale(0.92); }
+    .btn-answer { background: var(--green); box-shadow: 0 12px 30px rgba(34, 197, 94, 0.4); }
+    .btn-end { background: var(--red); box-shadow: 0 12px 30px rgba(239, 68, 68, 0.4); }
+    .btn-util {
+      width: 62px;
+      height: 62px;
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(10px);
+    }
+    .btn-util.on {
+      background: rgba(255, 255, 255, 0.92);
+      color: #090d1c;
+    }
+    .ended-actions {
+      display: none;
+      text-align: center;
+    }
+    .ended-btn {
+      padding: 12px 26px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1);
+      color: white;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body onclick="unlockAudioOnTap()">
+  <div class="call-screen">
+    <div>
+      <div class="status-strip">
+        <span>AI Voice Call</span>
+        <span id="langBadge">en-US</span>
+      </div>
+
+      <div class="caller-block">
+        <div id="avatarRing" class="avatar-ring ringing">
+          <img id="avatarImg" class="avatar-img" alt="Caller" />
+        </div>
+        <h1 id="callerName" class="caller-name">AI Assistant</h1>
+        <div id="callStatus" class="call-status-text">Incoming Call...</div>
+        <div id="callTimer" class="call-timer" style="display:none;">00:00</div>
+      </div>
+
+      <div id="liveCaption" class="live-caption">Connecting...</div>
+      <div id="actionToast" class="action-toast"></div>
+
+      <button id="drawerToggle" class="drawer-toggle" style="display:none;" onclick="toggleDrawer()">Show Transcript / Type</button>
+      <div id="chatDrawer" class="chat-drawer">
+        <div id="transcriptBox" class="transcript"></div>
+        <div class="input-row">
+          <input id="replyInput" placeholder="Type message or action..." onkeydown="if(event.key==='Enter') sendReply()" />
+          <button onclick="sendReply()">Send</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-area">
+      <!-- Ringing State -->
+      <div id="ringControls" class="ring-controls">
+        <div class="btn-col">
+          <button class="circle-btn btn-end" onclick="endCall(true)" aria-label="Decline">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 0 1-.29-.7c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/></svg>
+          </button>
+          <span>Decline</span>
+        </div>
+        <div class="btn-col">
+          <button class="circle-btn btn-answer" onclick="answerCall()" aria-label="Answer">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M20.01 15.38c-1.23 0-2.42-.2-3.53-.56a.977.977 0 0 0-1.01.24l-1.57 1.97c-2.83-1.35-5.48-3.9-6.89-6.83l1.95-1.66c.27-.28.35-.67.24-1.02-.37-1.11-.56-2.3-.56-3.53 0-.54-.45-.99-.99-.99H4.19C3.65 3 3 3.24 3 3.99 3 13.28 10.73 21 20.01 21c.71 0 .99-.63.99-1.18v-3.45c0-.54-.45-.99-.99-.99z"/></svg>
+          </button>
+          <span>Answer</span>
+        </div>
+      </div>
+
+      <!-- Active Call State -->
+      <div id="activeControls" class="active-controls" style="display:none;">
+        <div class="btn-col">
+          <button id="muteBtn" class="circle-btn btn-util" onclick="toggleMute()" aria-label="Mute">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15a.998.998 0 0 0-.98-.85c-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z"/></svg>
+          </button>
+          <span id="muteLabel">Mute</span>
+        </div>
+        <div class="btn-col">
+          <button class="circle-btn btn-end" onclick="endCall(false)" aria-label="End Call">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 0 1-.29-.7c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28a11.27 11.27 0 0 0-2.67-1.85.996.996 0 0 1-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/></svg>
+          </button>
+          <span>End</span>
+        </div>
+        <div class="btn-col">
+          <button id="speakerBtn" class="circle-btn btn-util on" onclick="toggleSpeaker()" aria-label="Speaker">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+          </button>
+          <span>Speaker</span>
+        </div>
+      </div>
+
+      <!-- Ended State -->
+      <div id="endedActions" class="ended-actions">
+        <button class="ended-btn" onclick="window.close(); window.location.href='/';">Close Call Screen</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_AVATAR = "data:image/svg+xml;utf8," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" fill="#0f172a"/><circle cx="64" cy="48" r="24" fill="#60a5fa"/><path d="M24 114c4-24 24-34 40-34s36 10 40 34" fill="#3b82f6"/></svg>`
+    );
+
+    const callId = window.location.pathname.split('/').pop();
+    let callData = null;
+    let recognition = null;
+    let isListening = false;
+    let isMuted = false;
+    let speakerOn = true;
+    let callLanguage = 'en-US';
+    let timerInterval = null;
+    let secondsElapsed = 0;
+    let ringTimer = null;
+    let audioCtx = null;
+    let isEnded = false;
+
+    async function loadCall() {
+      const [callRes, settingsRes] = await Promise.all([
+        fetch(`/api/calls/${callId}`),
+        fetch('/api/settings')
+      ]);
+      if (settingsRes.ok) {
+        const s = await settingsRes.json();
+        callLanguage = s.language || 'en-US';
+        document.getElementById('langBadge').textContent = callLanguage;
+        document.getElementById('avatarImg').src = s.avatar_url || DEFAULT_AVATAR;
+      } else {
+        document.getElementById('avatarImg').src = DEFAULT_AVATAR;
+      }
+
+      if (!callRes.ok) {
+        document.getElementById('callerName').textContent = 'Call Not Found';
+        document.getElementById('liveCaption').textContent = 'This call link is invalid or expired.';
+        return;
+      }
+      callData = await callRes.json();
+      document.getElementById('liveCaption').textContent = callData.spoken_briefing;
+      renderTranscript();
+      renderActionToast();
+
+      if (callData.status === 'completed') {
+        showEndedScreen();
+      } else if (callData.status === 'in_progress') {
+        showActiveScreen();
+      } else {
+        startRingEffects();
+      }
+    }
+
+    function unlockAudioOnTap() {
+      if (!audioCtx && callData && callData.status === 'ringing' && !isEnded) {
+        playRingBurst();
+      }
+    }
+
+    function playRingBurst() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc1.frequency.value = 440;
+        osc2.frequency.value = 480;
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.9);
+        osc2.stop(now + 0.9);
+      } catch (_) {}
+    }
+
+    function startRingEffects() {
+      playRingBurst();
+      if (navigator.vibrate) navigator.vibrate([500, 300, 500, 300]);
+      ringTimer = setInterval(() => {
+        if (isEnded) return;
+        playRingBurst();
+        if (navigator.vibrate) navigator.vibrate([500, 300, 500]);
+      }, 2500);
+    }
+
+    function stopRingEffects() {
+      if (ringTimer) {
+        clearInterval(ringTimer);
+        ringTimer = null;
+      }
+      if (navigator.vibrate) navigator.vibrate(0);
+    }
+
+    function startTimer() {
+      if (timerInterval) return;
+      document.getElementById('callTimer').style.display = 'block';
+      timerInterval = setInterval(() => {
+        secondsElapsed += 1;
+        const m = String(Math.floor(secondsElapsed / 60)).padStart(2, '0');
+        const s = String(secondsElapsed % 60).padStart(2, '0');
+        document.getElementById('callTimer').textContent = `${m}:${s}`;
+      }, 1000);
+    }
+
+    function showActiveScreen() {
+      stopRingEffects();
+      document.getElementById('avatarRing').classList.remove('ringing');
+      document.getElementById('ringControls').style.display = 'none';
+      document.getElementById('activeControls').style.display = 'flex';
+      document.getElementById('drawerToggle').style.display = 'block';
+      document.getElementById('callStatus').textContent = 'Connected';
+      startTimer();
+    }
+
+    function showEndedScreen() {
+      isEnded = true;
+      stopRingEffects();
+      if (timerInterval) clearInterval(timerInterval);
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      if (recognition && isListening) {
+        try { recognition.stop(); } catch (_) {}
+      }
+      document.getElementById('avatarRing').classList.remove('ringing');
+      document.getElementById('ringControls').style.display = 'none';
+      document.getElementById('activeControls').style.display = 'none';
+      document.getElementById('drawerToggle').style.display = 'none';
+      document.getElementById('chatDrawer').style.display = 'none';
+      document.getElementById('endedActions').style.display = 'block';
+      document.getElementById('callStatus').textContent = 'Call Ended';
+      if (callData && callData.user_decision) {
+        document.getElementById('liveCaption').textContent = `Decision: ${callData.user_decision}`;
+      }
+    }
+
+    function answerCall() {
+      showActiveScreen();
+      const firstMsg = callData.transcript[0]?.text || callData.spoken_briefing;
+      speakAndThenListen(firstMsg, true);
+    }
+
+    async function endCall(isDecline) {
+      showEndedScreen();
+      const endpoint = isDecline ? `/api/calls/${callId}/decline` : `/api/calls/${callId}/end`;
+      try {
+        const res = await fetch(endpoint, { method: 'POST' });
+        if (res.ok) {
+          const data = await res.json();
+          callData = data.call;
+          if (callData.user_decision) {
+            document.getElementById('liveCaption').textContent = `Decision: ${callData.user_decision}`;
+          }
+        }
+      } catch (_) {}
+    }
+
+    function toggleDrawer() {
+      const d = document.getElementById('chatDrawer');
+      const open = d.style.display === 'block';
+      d.style.display = open ? 'none' : 'block';
+      document.getElementById('drawerToggle').textContent = open ? 'Show Transcript / Type' : 'Hide Transcript';
+    }
+
+    function renderTranscript() {
+      const box = document.getElementById('transcriptBox');
+      box.innerHTML = (callData.transcript || []).map(t =>
+        `<div class="turn ${t.role}"><strong>${t.role === 'agent' ? 'AI' : 'You'}:</strong> ${t.text}</div>`
+      ).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function renderActionToast() {
+      const toast = document.getElementById('actionToast');
+      const actions = callData.executed_actions || [];
+      if (actions.length > 0) {
+        toast.style.display = 'inline-block';
+        toast.textContent = actions[actions.length - 1];
+      }
+    }
+
+    async function sendReply() {
+      if (isEnded) return;
+      const input = document.getElementById('replyInput');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      if (recognition && isListening) {
+        try { recognition.stop(); } catch (_) {}
+      }
+
+      document.getElementById('callStatus').textContent = 'AI is thinking...';
+      const res = await fetch(`/api/calls/${callId}/reply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_message: text })
+      });
+      const data = await res.json();
+      callData = data.call;
+      document.getElementById('liveCaption').textContent = data.agent_reply;
+      renderTranscript();
+      renderActionToast();
+
+      if (data.resolved) {
+        speakAndThenListen(data.agent_reply, false, () => showEndedScreen());
+      } else {
+        speakAndThenListen(data.agent_reply, true);
+      }
+    }
+
+    function speakAndThenListen(text, autoListenAfter, onFinish) {
+      if (!speakerOn || !('speechSynthesis' in window)) {
+        if (onFinish) onFinish();
+        else if (autoListenAfter && !isMuted && !isEnded) startMic();
+        return;
+      }
+      window.speechSynthesis.cancel();
+      document.getElementById('callStatus').textContent = 'AI is speaking...';
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = callLanguage === 'hi-IN' ? 'hi-IN' : (callLanguage === 'hinglish' ? 'en-IN' : 'en-US');
+      utter.onend = () => {
+        if (onFinish) {
+          onFinish();
+        } else if (autoListenAfter && !isMuted && !isEnded) {
+          startMic();
+        } else if (!isEnded) {
+          document.getElementById('callStatus').textContent = isMuted ? 'Muted' : 'Connected';
+        }
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
+    function toggleSpeaker() {
+      speakerOn = !speakerOn;
+      document.getElementById('speakerBtn').classList.toggle('on', speakerOn);
+      if (!speakerOn && window.speechSynthesis) window.speechSynthesis.cancel();
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      document.getElementById('muteBtn').classList.toggle('on', isMuted);
+      document.getElementById('muteLabel').textContent = isMuted ? 'Unmute' : 'Mute';
+      if (isMuted) {
+        if (recognition && isListening) {
+          try { recognition.stop(); } catch (_) {}
+        }
+        document.getElementById('callStatus').textContent = 'Muted';
+      } else if (!isEnded) {
+        startMic();
+      }
+    }
+
+    function startMic() {
+      if (isMuted || isEnded) return;
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        document.getElementById('callStatus').textContent = 'Tap "Show Transcript / Type" to reply';
+        return;
+      }
+      recognition = new SpeechRecognition();
+      recognition.lang = callLanguage === 'hi-IN' ? 'hi-IN' : (callLanguage === 'hinglish' ? 'en-IN' : 'en-US');
+      isListening = true;
+      document.getElementById('callStatus').textContent = 'Listening to you...';
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        document.getElementById('replyInput').value = transcript;
+        sendReply();
+      };
+      recognition.onerror = () => {
+        isListening = false;
+        if (!isEnded) document.getElementById('callStatus').textContent = isMuted ? 'Muted' : 'Connected';
+      };
+      recognition.onend = () => {
+        isListening = false;
+      };
+      try {
+        recognition.start();
+      } catch (_) {}
+    }
+
+    loadCall();
+  </script>
+</body>
+</html>
